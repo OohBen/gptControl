@@ -1,11 +1,12 @@
 import os
 from fastapi import FastAPI, WebSocket, HTTPException, Depends
 from fastapi.responses import JSONResponse
-from sqlalchemy import Column, String, create_engine
+from sqlalchemy import Column, String, create_engine, inspect
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 import uuid
 from dotenv import load_dotenv
+import json
 
 # Load environment variables from .env file
 load_dotenv()
@@ -23,8 +24,9 @@ class Token(Base):
 
 app = FastAPI()
 
-# Create the tables if they don't exist
-if not engine.dialect.has_table(engine, Token.__tablename__):
+# Check if the table exists using SQLAlchemy's inspect
+inspector = inspect(engine)
+if not inspector.has_table(Token.__tablename__):
     Base.metadata.create_all(bind=engine)
 
 def get_db():
