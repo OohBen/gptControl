@@ -1,0 +1,74 @@
+import os
+from fastapi import FastAPI, WebSocket, HTTPException, Depends
+from fastapi.responses import JSONResponse
+from sqlalchemy import Column, String, create_engine
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker, Session
+import uuid
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise ValueError("DATABASE_URL environment variable is not set")
+
+engine = create_engine(DATABASE_URL)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+
+class Token(Base):
+    __tablename__ = 'tokens'
+    token = Column(String, primary_key=True)
+
+app = FastAPI()
+
+# Create the tables if they don't exist
+if not engine.dialect.has_table(engine, Token.__tablename__):
+    Base.metadata.create_all(bind=engine)
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+@app.post("/issue_token")
+async def issue_token(db: Session = Depends(get_db)):
+    token = str(uuid.uuid4())
+    new_token = Token(token=token)
+    db.add(new_token)
+    db.commit()
+    return {"token": token}
+
+@app.post("/command")
+async def command_handler(data: dict):
+    token = data.get("token")
+    command_data = data.get("command_data")
+
+    websocket = local_server_connections.get(token)
+    if not websocket:
+        raise HTTPException(status_code=400, detail="Local server not connected")
+
+    await websocket.send_text(json.dumps(command_data))
+    response = await websocket.receive_text()
+    return JSONResponse(content={"response": response})
+
+local_server_connections = {}
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)):
+    await websocket.accept()
+    token = websocket.headers.get("Authorization")
+
+    if not db.query(Token).filter(Token.token == token).first():
+        await websocket.close()
+        return
+
+    local_server_connections[token] = websocket
+    try:
+        while True:
+            await websocket.receive_text()
+    except Exception:
+        del local_server_connections[token]
