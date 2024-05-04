@@ -8,7 +8,7 @@ import uuid
 from dotenv import load_dotenv
 import json
 # Load environment variables from .env file
-load_dotenv()
+# load_dotenv()
 
 # Retrieve individual components of the database URL
 DB_HOST = os.getenv("DB_HOST")
