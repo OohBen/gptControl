@@ -11,7 +11,7 @@ import json
 
 # Construct the PostgreSQL database URL
 # DATABASE_URL = os.getenv("DB_URL")
-DATABASE_URL = "postgres://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
+DATABASE_URL = "postgresql://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
 engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
