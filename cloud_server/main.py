@@ -8,8 +8,6 @@ import uuid
 import json
 
 
-if not all([DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD]):
-    raise ValueError("Some required environment variables for database connection are missing")
 
 # Construct the PostgreSQL database URL
 DATABASE_URL = os.getenv(DB_URL)
