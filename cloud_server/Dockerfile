@@ -6,12 +6,7 @@ COPY . /app
 # Install dependencies
 RUN pip install -r requirements.txt
 
-# Set environment variables directly in the Dockerfile
-ENV DB_HOST=dpg-corc5n7sc6pc73dmh03g-a.oregon-postgres.render.com
-ENV DB_PORT=5432
-ENV DB_NAME=tokens_ow4a
-ENV DB_USER=tokens_ow4a_user
-ENV DB_PASSWORD=GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma
+# By default, Docker will automatically pass environment variables to the container if they are already present in the host machine's environment.
 
 # Expose the application's port
 EXPOSE 8080
