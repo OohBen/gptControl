@@ -85,3 +85,5 @@ if response.status_code == 200:
     token = response.json().get("token")
     print("Your token (give this to AI): ", token)
     poll_commands(token)
+else:
+    print(f"Failed to issue token: {response.status_code}, Response: {response.json()}")

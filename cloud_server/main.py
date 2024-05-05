@@ -23,6 +23,12 @@ class CommandRequest(BaseModel):
 class ResultModel(BaseModel):
     result: Dict
 
+@app.post("/issue_token")
+async def issue_token():
+    token = str(uuid.uuid4())
+    command_queue[token] = {}
+    return {"token": token}
+
 @app.post("/send_command")
 async def send_command(request: CommandRequest):
     if request.token not in command_queue:
