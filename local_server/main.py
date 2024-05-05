@@ -4,7 +4,7 @@ import base64
 import time
 
 CLOUD_API_URL = "https://gptcontrol.onrender.com"
-HOME_DIR = "/path/to/home/directory"
+HOME_DIR = r"C:\Users\bengo\OneDrive\Documents\gptControl"
 
 def is_safe_path(base_path, target_path):
     return os.path.commonpath([base_path, target_path]) == base_path
@@ -62,9 +62,9 @@ def poll_commands(token):
                 result = handle_command(command)
                 requests.post(f"{CLOUD_API_URL}/send_results", json={"token": token, "result": result})
         else:
-            print(f"[DEBUG] Failed to fetch commands: {response.status_code}")
-        
-        time.sleep(1)  # Short polling interval of 1 second
+            print(f"[DEBUG] Failed to fetch commands: {response.status_code}, Response: {response.json()}")
+
+        time.sleep(1)
 
 response = requests.post(f"{CLOUD_API_URL}/issue_token")
 if response.status_code == 200:

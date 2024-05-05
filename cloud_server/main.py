@@ -44,3 +44,11 @@ async def issue_token():
     token = str(uuid.uuid4())
     command_queue[token] = []
     return {"token": token}
+
+# Debug endpoint to inspect all queues
+@app.get("/debug")
+async def debug():
+    return {
+        "command_queue": command_queue,
+        "results_queue": results_queue
+    }
