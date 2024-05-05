@@ -8,7 +8,7 @@ import os
 import json
 
 # Load environment variables
-DATABASE_URL = "postgres://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
+DATABASE_URL = "postgresql://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
 
 # Database setup
 engine = create_engine(DATABASE_URL)
