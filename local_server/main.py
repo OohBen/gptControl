@@ -79,8 +79,14 @@ def poll_commands(token):
                 handle_command(request_id, command)
         time.sleep(POLLING_INTERVAL)
 
-response = requests.post(f"{CLOUD_API_URL}/issue_token", headers={"Content-Type": "application/json"})
+# Adding additional headers to the /issue_token request
+headers = {
+    "Content-Type": "application/json",
+}
+response = requests.post(f"{CLOUD_API_URL}/issue_token", headers=headers)
 if response.status_code == 200:
     token = response.json().get("token")
     print("Your token (give this to AI): ", token)
     poll_commands(token)
+else:
+    print("[DEBUG] Failed to obtain a token from the cloud server. Response: ", response.json())
