@@ -11,7 +11,6 @@ def is_safe_path(base_path, target_path):
 
 def handle_command(request_id, command_data):
     command = command_data.get("command")
-    # Correct file path handling
     file_path = os.path.join(HOME_DIR, *command_data.get("file_path").split("/"))
     result = {"message": "Invalid command"}
 
@@ -69,7 +68,7 @@ def handle_command(request_id, command_data):
 
     response = requests.post(f"{CLOUD_API_URL}/send_results", params={"request_id": request_id}, json={"result": result})
     if response.status_code != 200:
-        print(f"[DEBUG] Failed to send result: {response.status_code}, Response: {response.json()}")
+        print(f"Failed to send result: {response.status_code}, Response: {response.json()}")
 
 def poll_commands(token):
     while True:
@@ -85,5 +84,3 @@ if response.status_code == 200:
     token = response.json().get("token")
     print("Your token (give this to AI): ", token)
     poll_commands(token)
-else:
-    print(f"Failed to issue token: {response.status_code}, Response: {response.json()}")

@@ -32,7 +32,7 @@ async def issue_token():
 @app.post("/send_command")
 async def send_command(request: CommandRequest):
     if request.token not in command_queue:
-        command_queue[request.token] = {}
+        raise HTTPException(status_code=404, detail="Invalid token")
 
     request_id = str(uuid.uuid4())
     command_queue[request.token][request_id] = request.dict()
