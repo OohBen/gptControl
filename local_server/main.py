@@ -11,64 +11,79 @@ def is_safe_path(base_path, target_path):
 
 def handle_command(request_id, command_data):
     command = command_data.get("command")
-    file_path = os.path.join(HOME_DIR, *command_data.get("file_path").split("/"))
-    result = {"message": "Invalid command"}
-
-    if not is_safe_path(HOME_DIR, file_path):
-        result["message"] = "Unsafe path access denied"
+    if command == "list_files":
+        directory = os.path.join(HOME_DIR, command_data.get("directory", ""))
+        if not os.path.exists(directory) or not is_safe_path(HOME_DIR, directory):
+            result = {"message": "Invalid directory"}
+        else:
+            result = {"file_structure": get_file_structure(directory)}
     else:
-        content = command_data.get("content")
-        search_term = command_data.get("search_term")
-        replacement = command_data.get("replacement")
-        start_line = command_data.get("start_line")
-        end_line = command_data.get("end_line")
+        file_path = os.path.join(HOME_DIR, *command_data.get("file_path", "").split("/"))
+        result = {"message": "Invalid command"}
 
-        if command == "read":
-            if os.path.exists(file_path):
-                with open(file_path, 'r') as f:
-                    lines = f.readlines()
-                file_data = {i+1: line for i, line in enumerate(lines)}
-                result = {"file_data": file_data}
-            else:
-                result["message"] = "File not found"
-        
-        elif command == "write":
-            with open(file_path, 'w') as f:
-                f.write(content or "")
-            result["message"] = "File written successfully"
+        if not is_safe_path(HOME_DIR, file_path):
+            result["message"] = "Unsafe path access denied"
+        else:
+            content = command_data.get("content")
+            search_term = command_data.get("search_term")
+            replacement = command_data.get("replacement")
+            start_line = command_data.get("start_line")
+            end_line = command_data.get("end_line")
 
-        elif command == "delete":
-            if os.path.exists(file_path):
-                os.remove(file_path)
-                result["message"] = "File deleted successfully"
-            else:
-                result["message"] = "File not found"
+            if command == "read":
+                if os.path.exists(file_path):
+                    with open(file_path, 'r') as f:
+                        lines = f.readlines()
+                    file_data = {i+1: line for i, line in enumerate(lines)}
+                    result = {"file_data": file_data}
+                else:
+                    result["message"] = "File not found"
+            
+            elif command == "write":
+                with open(file_path, 'w') as f:
+                    f.write(content or "")
+                result["message"] = "File written successfully"
 
-        elif command == "update":
-            if os.path.exists(file_path):
-                with open(file_path, 'r+') as f:
-                    lines = f.readlines()
-                    updated_lines = []
-                    
-                    for i, line in enumerate(lines):
-                        if start_line <= i + 1 <= end_line:
-                            if search_term:
-                                updated_lines.append(line.replace(search_term, replacement))
+            elif command == "delete":
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+                    result["message"] = "File deleted successfully"
+                else:
+                    result["message"] = "File not found"
+
+            elif command == "update":
+                if os.path.exists(file_path):
+                    with open(file_path, 'r+') as f:
+                        lines = f.readlines()
+                        updated_lines = []
+                        
+                        for i, line in enumerate(lines):
+                            if start_line <= i + 1 <= end_line:
+                                if search_term:
+                                    updated_lines.append(line.replace(search_term, replacement))
+                                else:
+                                    updated_lines.append(replacement)
                             else:
-                                updated_lines.append(replacement)
-                        else:
-                            updated_lines.append(line)
-                    
-                    f.seek(0)
-                    f.writelines(updated_lines)
-                    f.truncate()
-                result["message"] = "File updated successfully"
-            else:
-                result["message"] = "File not found"
+                                updated_lines.append(line)
+                        
+                        f.seek(0)
+                        f.writelines(updated_lines)
+                        f.truncate()
+                    result["message"] = "File updated successfully"
+                else:
+                    result["message"] = "File not found"
 
     response = requests.post(f"{CLOUD_API_URL}/send_results", params={"request_id": request_id}, json={"result": result})
     if response.status_code != 200:
         print(f"Failed to send result: {response.status_code}, Response: {response.json()}")
+
+def get_file_structure(start_path):
+    file_structure = {}
+    for dirpath, dirnames, filenames in os.walk(start_path):
+        structure = {dirname: {} for dirname in dirnames}
+        structure.update({filename: None for filename in filenames})
+        file_structure[dirpath] = structure
+    return file_structure
 
 def poll_commands(token):
     while True:
@@ -82,6 +97,8 @@ def poll_commands(token):
 # Adding additional headers to the /issue_token request
 headers = {
     "Content-Type": "application/json",
+    "User-Agent": "LocalServer/1.0",
+    "Accept": "application/json"
 }
 response = requests.post(f"{CLOUD_API_URL}/issue_token", headers=headers)
 if response.status_code == 200:
@@ -89,4 +106,4 @@ if response.status_code == 200:
     print("Your token (give this to AI): ", token)
     poll_commands(token)
 else:
-    print("[DEBUG] Failed to obtain a token from the cloud server. Response: ", response.json())
+    print("Failed to obtain a token from the cloud server. Response: ", response.json())
