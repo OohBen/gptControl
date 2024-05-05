@@ -62,7 +62,6 @@ def handle_command(command_data):
             else:
                 response = "File not found"
 
-    # Publish the response to the response topic
     mqtt_client.publish(response_topic, response)
 
 def on_message(client, userdata, message):

@@ -4,11 +4,19 @@ from sqlalchemy import Column, String, create_engine, inspect
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 import uuid
+from dotenv import load_dotenv
 import os
 import json
+import time
 
 # Load environment variables
-DATABASE_URL = "postgresql://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
+load_dotenv()
+DB_HOST = os.getenv("DB_HOST")
+DB_PORT = os.getenv("DB_PORT")
+DB_NAME = os.getenv("DB_NAME")
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
+DATABASE_URL = f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 
 # Database setup
 engine = create_engine(DATABASE_URL)
@@ -60,17 +68,30 @@ async def send_command(data: dict):
         "response_topic": response_topic
     }
 
-    mqtt_client.connect(broker_url, broker_port)
-    mqtt_client.username_pw_set(token)  # Authenticate using the token
-    mqtt_client.publish(token, json.dumps(command_data))  # Publish the serialized command
+    response_data = {"message": "Timeout waiting for response"}
+    response_received = False
 
-    # Subscribe to the response topic
     def on_message(client, userdata, message):
-        print("Response received:", message.payload.decode())
+        nonlocal response_data, response_received
+        response_data = {"response": message.payload.decode()}
+        response_received = True
         client.disconnect()
 
+    mqtt_client.connect(broker_url, broker_port)
+    mqtt_client.username_pw_set(token)
     mqtt_client.subscribe(response_topic)
     mqtt_client.on_message = on_message
+
+    mqtt_client.publish(token, json.dumps(command_data))
+
     mqtt_client.loop_start()
-    
-    return {"message": "Command sent, awaiting response"}
+
+    # Wait for the response with a timeout
+    timeout = 10  # seconds
+    start_time = time.time()
+    while not response_received and time.time() - start_time < timeout:
+        time.sleep(0.1)
+
+    mqtt_client.loop_stop()
+    mqtt_client.unsubscribe(response_topic)
+    return response_data
