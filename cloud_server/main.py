@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 from typing import Dict, Optional
 import uuid
@@ -21,7 +21,7 @@ async def send_command(request: CommandRequest):
         command_queue[request.token] = {}
 
     request_id = str(uuid.uuid4())
-    command_queue[request.token][request_id] = request.model_dump()
+    command_queue[request.token][request_id] = request.dict()
     
     return {"request_id": request_id}
 
@@ -42,7 +42,7 @@ async def get_commands(token: str):
     return commands
 
 @app.post("/send_results")
-async def send_results(request_id: str, result: Dict):
+async def send_results(request_id: str = Query(...), result: Dict = Query(...)):
     results_queue[request_id] = result
     return {"message": "Result received"}
 
