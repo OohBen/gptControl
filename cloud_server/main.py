@@ -49,16 +49,28 @@ async def issue_token(db: Session = Depends(get_db)):
 @app.post("/send_command")
 async def send_command(data: dict):
     token = data.get("token")
+    response_topic = str(uuid.uuid4())  # Generate a unique response topic
+
     command_data = {
         "command": data.get("command"),
         "file_path": data.get("file_path"),
         "content": data.get("content"),
         "search_term": data.get("search_term"),
-        "replacement": data.get("replacement")
+        "replacement": data.get("replacement"),
+        "response_topic": response_topic
     }
 
     mqtt_client.connect(broker_url, broker_port)
     mqtt_client.username_pw_set(token)  # Authenticate using the token
     mqtt_client.publish(token, json.dumps(command_data))  # Publish the serialized command
-    mqtt_client.disconnect()
-    return {"message": "Command sent"}
+
+    # Subscribe to the response topic
+    def on_message(client, userdata, message):
+        print("Response received:", message.payload.decode())
+        client.disconnect()
+
+    mqtt_client.subscribe(response_topic)
+    mqtt_client.on_message = on_message
+    mqtt_client.loop_start()
+    
+    return {"message": "Command sent, awaiting response"}
