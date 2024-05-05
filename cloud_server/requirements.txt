@@ -3,3 +3,4 @@ sqlalchemy
 psycopg2
 uvicorn
 python-dotenv
+paho-mqtt
