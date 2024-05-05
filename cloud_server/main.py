@@ -4,8 +4,12 @@ from sqlalchemy import Column, String, create_engine, inspect
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 import uuid
+import os
+import json
 
-DATABASE_URL = "postgresql://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
+# Load environment variables
+DATABASE_URL = "postgres://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
+
 # Database setup
 engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -44,11 +48,17 @@ async def issue_token(db: Session = Depends(get_db)):
 
 @app.post("/send_command")
 async def send_command(data: dict):
-    topic = data.get("topic")
-    command = data.get("command")
+    token = data.get("token")
+    command_data = {
+        "command": data.get("command"),
+        "file_path": data.get("file_path"),
+        "content": data.get("content"),
+        "search_term": data.get("search_term"),
+        "replacement": data.get("replacement")
+    }
 
     mqtt_client.connect(broker_url, broker_port)
-    mqtt_client.username_pw_set(topic)  # Authenticate using the topic as the token
-    mqtt_client.publish(topic, command)
+    mqtt_client.username_pw_set(token)  # Authenticate using the token
+    mqtt_client.publish(token, json.dumps(command_data))  # Publish the serialized command
     mqtt_client.disconnect()
     return {"message": "Command sent"}

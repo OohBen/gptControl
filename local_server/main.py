@@ -7,7 +7,7 @@ broker_url = "bc9c4ae7fafc4a9db43bb6f8d783a602.s1.eu.hivemq.cloud"
 broker_port = 8883
 
 CLOUD_API_URL = "https://gptcontrol.onrender.com/issue_token"
-HOME_DIR = "/path/to/home/directory"  # Change this to the safe home directory
+HOME_DIR = r"C:\Users\bengo\OneDrive\Documents\gptControl"  # Change this to the safe home directory
 
 def request_new_token():
     response = requests.post(CLOUD_API_URL)
