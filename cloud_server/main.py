@@ -49,6 +49,8 @@ async def issue_token(db: Session = Depends(get_db)):
     db.commit()
     return {"token": token}
 
+# Omitted imports and setup for brevity
+
 @app.post("/send_command")
 async def send_command(data: dict):
     token = data.get("token")
