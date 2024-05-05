@@ -4,7 +4,7 @@ import time
 
 CLOUD_API_URL = "https://gptcontrol.onrender.com"
 HOME_DIR = r"C:\Users\bengo\OneDrive\Documents\gptControl"
-POLLING_INTERVAL = 5  # seconds, you can adjust this
+POLLING_INTERVAL = 0.5  # seconds, you can adjust this
 
 def is_safe_path(base_path, target_path):
     return os.path.commonpath([base_path, target_path]) == base_path

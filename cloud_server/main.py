@@ -1,8 +1,6 @@
 from fastapi import FastAPI, HTTPException, Query, Body
-from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import Dict, Optional
-import os
 import uuid
 
 app = FastAPI()
@@ -56,10 +54,3 @@ async def issue_token():
     token = str(uuid.uuid4())
     command_queue[token] = {}
     return {"token": token}
-
-@app.get("/files/{request_id}/{filename}")
-async def serve_file(request_id: str, filename: str):
-    file_path = f"files/{request_id}/{filename}"
-    if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail="File not found")
-    return FileResponse(file_path)
