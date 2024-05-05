@@ -35,7 +35,7 @@ async def send_command(request: CommandRequest):
         raise HTTPException(status_code=404, detail="Invalid token")
 
     request_id = str(uuid.uuid4())
-    command_queue[request.token][request_id] = request.dict()
+    command_queue[request.token][request_id] = request.model_dump()
     
     return {"request_id": request_id}
 
@@ -54,3 +54,10 @@ async def get_result(request_id: str):
 async def send_results(request_id: str = Query(...), result: ResultModel = Body(...)):
     results_queue[request_id] = result.result
     return {"message": "Result received"}
+
+@app.get("/get_commands/{token}")
+async def get_commands(token: str):
+    if token not in command_queue:
+        raise HTTPException(status_code=404, detail="Invalid token")
+    commands = command_queue.pop(token, {})
+    return commands
