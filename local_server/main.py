@@ -11,7 +11,8 @@ def is_safe_path(base_path, target_path):
 
 def handle_command(request_id, command_data):
     command = command_data.get("command")
-    file_path = os.path.join(HOME_DIR, command_data.get("file_path"))
+    # Correct file path handling
+    file_path = os.path.join(HOME_DIR, *command_data.get("file_path").split("/"))
     result = {"message": "Invalid command"}
 
     if not is_safe_path(HOME_DIR, file_path):
@@ -20,30 +21,47 @@ def handle_command(request_id, command_data):
         content = command_data.get("content")
         search_term = command_data.get("search_term")
         replacement = command_data.get("replacement")
+        start_line = command_data.get("start_line")
+        end_line = command_data.get("end_line")
+
         if command == "read":
             if os.path.exists(file_path):
                 with open(file_path, 'r') as f:
-                    file_data = f.read()
+                    lines = f.readlines()
+                file_data = {i+1: line for i, line in enumerate(lines)}
                 result = {"file_data": file_data}
             else:
                 result["message"] = "File not found"
+        
         elif command == "write":
             with open(file_path, 'w') as f:
                 f.write(content or "")
             result["message"] = "File written successfully"
+
         elif command == "delete":
             if os.path.exists(file_path):
                 os.remove(file_path)
                 result["message"] = "File deleted successfully"
             else:
                 result["message"] = "File not found"
+
         elif command == "update":
             if os.path.exists(file_path):
                 with open(file_path, 'r+') as f:
-                    file_content = f.read()
-                    updated_content = file_content.replace(search_term, replacement)
+                    lines = f.readlines()
+                    updated_lines = []
+                    
+                    for i, line in enumerate(lines):
+                        if start_line <= i + 1 <= end_line:
+                            if search_term:
+                                updated_lines.append(line.replace(search_term, replacement))
+                            else:
+                                updated_lines.append(replacement)
+                        else:
+                            updated_lines.append(line)
+                    
                     f.seek(0)
-                    f.write(updated_content)
+                    f.writelines(updated_lines)
                     f.truncate()
                 result["message"] = "File updated successfully"
             else:
@@ -60,9 +78,10 @@ def poll_commands(token):
             commands = response.json()
             for request_id, command in commands.items():
                 handle_command(request_id, command)
-        time.sleep(POLLING_INTERVAL)  # Adjust polling interval
+        time.sleep(POLLING_INTERVAL)
 
 response = requests.post(f"{CLOUD_API_URL}/issue_token", headers={"Content-Type": "application/json"})
 if response.status_code == 200:
     token = response.json().get("token")
+    print("Your token (give this to AI): ", token)
     poll_commands(token)
