@@ -13,10 +13,10 @@ def request_new_token():
     response = requests.post(CLOUD_API_URL)
     if response.status_code == 200:
         token = response.json().get("token")
-        print(f"New token generated: {token}")
+        print(f"[DEBUG] New token generated: {token}")
         return token
     else:
-        print("Failed to obtain a token from the cloud server.")
+        print("[DEBUG] Failed to obtain a token from the cloud server.")
         return None
 
 def is_safe_path(base_path, target_path):
@@ -34,6 +34,7 @@ def handle_command(command_data):
         content = command_data.get("content")
         search_term = command_data.get("search_term")
         replacement = command_data.get("replacement")
+        print(f"[DEBUG] Handling command: {command}")
         if command == "read":
             if os.path.exists(file_path):
                 with open(file_path, 'r') as f:
@@ -62,10 +63,12 @@ def handle_command(command_data):
             else:
                 response = "File not found"
 
+    print(f"[DEBUG] Publishing response to {response_topic}: {response}")
     mqtt_client.publish(response_topic, response)
 
 def on_message(client, userdata, message):
     command_data = json.loads(message.payload.decode())
+    print(f"[DEBUG] Received command on topic {message.topic}: {command_data}")
     handle_command(command_data)
 
 token = request_new_token()
@@ -78,5 +81,7 @@ topic = token
 mqtt_client.connect(broker_url, broker_port)
 mqtt_client.subscribe(topic)
 mqtt_client.on_message = on_message
+
+print(f"[DEBUG] Subscribed to topic: {topic}")
 
 mqtt_client.loop_forever()

@@ -4,11 +4,12 @@ from sqlalchemy import Column, String, create_engine, inspect
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 import uuid
+from dotenv import load_dotenv
 import os
 import json
 import time
 
-# Load environment variables
+# Database URL from user preference
 DATABASE_URL = "postgresql://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
 
 # Database setup
@@ -42,6 +43,7 @@ def get_db():
 @app.post("/issue_token")
 async def issue_token(db: Session = Depends(get_db)):
     token = str(uuid.uuid4())
+    print(f"[DEBUG] Generated new token: {token}")
     new_token = Token(token=token)
     db.add(new_token)
     db.commit()
@@ -51,6 +53,7 @@ async def issue_token(db: Session = Depends(get_db)):
 async def send_command(data: dict):
     token = data.get("token")
     response_topic = str(uuid.uuid4())  # Generate a unique response topic
+    print(f"[DEBUG] Sending command with response topic: {response_topic}")
 
     command_data = {
         "command": data.get("command"),
@@ -66,6 +69,7 @@ async def send_command(data: dict):
 
     def on_message(client, userdata, message):
         nonlocal response_data, response_received
+        print(f"[DEBUG] Received response message on topic {message.topic}: {message.payload.decode()}")
         response_data = {"response": message.payload.decode()}
         response_received = True
         client.disconnect()
@@ -75,6 +79,7 @@ async def send_command(data: dict):
     mqtt_client.subscribe(response_topic)
     mqtt_client.on_message = on_message
 
+    print(f"[DEBUG] Publishing command to topic {token}: {command_data}")
     mqtt_client.publish(token, json.dumps(command_data))
 
     mqtt_client.loop_start()
@@ -87,4 +92,5 @@ async def send_command(data: dict):
 
     mqtt_client.loop_stop()
     mqtt_client.unsubscribe(response_topic)
+    print(f"[DEBUG] Finished waiting, returning response: {response_data}")
     return response_data
