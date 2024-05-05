@@ -1,16 +1,12 @@
-from fastapi import FastAPI, WebSocket, HTTPException, Depends
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Depends
+import paho.mqtt.client as mqtt
 from sqlalchemy import Column, String, create_engine, inspect
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 import uuid
 
-# # Database configuration (using .env file)
-# from dotenv import load_dotenv
-# import os
-
-DATABASE_URL = "postgres://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
-
+DATABASE_URL = "postgresql://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
+# Database setup
 engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
@@ -19,12 +15,17 @@ class Token(Base):
     __tablename__ = 'tokens'
     token = Column(String, primary_key=True)
 
-app = FastAPI()
+Base.metadata.create_all(bind=engine)
 
-# Check if the table exists using SQLAlchemy's inspect
-inspector = inspect(engine)
-if not inspector.has_table(Token.__tablename__):
-    Base.metadata.create_all(bind=engine)
+# MQTT broker configuration
+broker_url = "bc9c4ae7fafc4a9db43bb6f8d783a602.s1.eu.hivemq.cloud"
+broker_port = 8883
+
+# Initialize MQTT client
+mqtt_client = mqtt.Client()
+mqtt_client.tls_set()
+
+app = FastAPI()
 
 def get_db():
     db = SessionLocal()
@@ -32,8 +33,6 @@ def get_db():
         yield db
     finally:
         db.close()
-
-local_server_connections = {}
 
 @app.post("/issue_token")
 async def issue_token(db: Session = Depends(get_db)):
@@ -43,31 +42,13 @@ async def issue_token(db: Session = Depends(get_db)):
     db.commit()
     return {"token": token}
 
-@app.post("/command")
-async def command_handler(data: dict):
-    token = data.get("token")
-    command_data = data.get("command_data")
+@app.post("/send_command")
+async def send_command(data: dict):
+    topic = data.get("topic")
+    command = data.get("command")
 
-    websocket = local_server_connections.get(token)
-    if not websocket:
-        raise HTTPException(status_code=400, detail="Local server not connected")
-
-    await websocket.send_text(json.dumps(command_data))
-    response = await websocket.receive_text()
-    return JSONResponse(content={"response": response})
-
-@app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)):
-    await websocket.accept()
-    token = websocket.headers.get("Authorization")
-
-    if not db.query(Token).filter(Token.token == token).first():
-        await websocket.close()
-        return
-
-    local_server_connections[token] = websocket
-    try:
-        while True:
-            await websocket.receive_text()
-    except Exception:
-        del local_server_connections[token]
+    mqtt_client.connect(broker_url, broker_port)
+    mqtt_client.username_pw_set(topic)  # Authenticate using the topic as the token
+    mqtt_client.publish(topic, command)
+    mqtt_client.disconnect()
+    return {"message": "Command sent"}
