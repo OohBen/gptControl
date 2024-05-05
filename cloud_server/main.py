@@ -20,7 +20,6 @@ async def send_command(request: CommandRequest):
         command_queue[request.token] = []
     command_queue[request.token].append(request.dict())
     
-    # Wait for the local server to process the command and provide a result
     while request.token not in results_queue:
         pass
 
@@ -29,8 +28,13 @@ async def send_command(request: CommandRequest):
 @app.get("/get_commands/{token}")
 async def get_commands(token: str):
     if token not in command_queue:
+        print(f"[DEBUG] Token not found in command_queue: {token}")
         raise HTTPException(status_code=404, detail="Token not found")
-    commands = command_queue.pop(token, [])
+    
+    commands = command_queue[token]
+    if commands:
+        command_queue[token] = []  # Clear only if commands exist
+
     return commands
 
 @app.post("/send_results")
@@ -43,9 +47,9 @@ async def issue_token():
     import uuid
     token = str(uuid.uuid4())
     command_queue[token] = []
+    print(f"[DEBUG] Token created and added to command_queue: {token}")
     return {"token": token}
 
-# Debug endpoint to inspect all queues
 @app.get("/debug")
 async def debug():
     return {

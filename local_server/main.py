@@ -58,17 +58,20 @@ def poll_commands(token):
         response = requests.get(f"{CLOUD_API_URL}/get_commands/{token}")
         if response.status_code == 200:
             commands = response.json()
+            print(f"[DEBUG] Commands received: {commands}")  # Debugging received commands
             for command in commands:
                 result = handle_command(command)
                 requests.post(f"{CLOUD_API_URL}/send_results", json={"token": token, "result": result})
         else:
-            print(f"[DEBUG] Failed to fetch commands: {response.status_code}, Response: {response.json()}")
-
+            print(f"[DEBUG] Failed to fetch commands for token {token}: {response.status_code}, Response: {response.json()}")
+        
         time.sleep(1)
 
-response = requests.post(f"{CLOUD_API_URL}/issue_token")
+
+response = requests.post(f"{CLOUD_API_URL}/issue_token", headers={"Content-Type": "application/json"})
 if response.status_code == 200:
     token = response.json().get("token")
+    print(f"[DEBUG] Received token: {token}")
     poll_commands(token)
 else:
     print("[DEBUG] Failed to obtain a token from the cloud server.")
