@@ -54,4 +54,12 @@ async def send_results(request_id: str = Query(...), result: ResultModel = Body(
 async def get_commands(token: str):
     if token not in command_queue:
         raise HTTPException(status_code=404, detail="Invalid token")
-    return command_queue.pop(token)
+    
+    # Check if there are any commands for the given token
+    commands = command_queue.get(token)
+    
+    # Clear commands only if there are any present
+    if commands:
+        command_queue[token] = {}
+    
+    return commands if commands else {}
