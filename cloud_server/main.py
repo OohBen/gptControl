@@ -1,17 +1,16 @@
-import os
 from fastapi import FastAPI, WebSocket, HTTPException, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy import Column, String, create_engine, inspect
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 import uuid
-import json
 
+# # Database configuration (using .env file)
+# from dotenv import load_dotenv
+# import os
 
+DATABASE_URL = "postgres://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
 
-# Construct the PostgreSQL database URL
-# DATABASE_URL = os.getenv("DB_URL")
-DATABASE_URL = "postgresql://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
 engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
@@ -34,6 +33,8 @@ def get_db():
     finally:
         db.close()
 
+local_server_connections = {}
+
 @app.post("/issue_token")
 async def issue_token(db: Session = Depends(get_db)):
     token = str(uuid.uuid4())
@@ -54,8 +55,6 @@ async def command_handler(data: dict):
     await websocket.send_text(json.dumps(command_data))
     response = await websocket.receive_text()
     return JSONResponse(content={"response": response})
-
-local_server_connections = {}
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)):

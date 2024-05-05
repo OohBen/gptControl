@@ -5,13 +5,16 @@ import json
 
 app = FastAPI()
 
-CLOUD_API_URL = "http://cloud_server_url:8080/issue_token"  # Replace with the actual cloud server URL
-SERVER_URL = "ws://cloud_server_url:8080/ws"  # Replace with the actual cloud server WebSocket URL
+# Replace with the actual cloud server URLs
+CLOUD_API_URL = "https://gptcontrol.onrender.com/issue_token"
+SERVER_URL = "ws://gptcontrol.onrender.com/ws"
 
 def request_new_token():
     response = requests.post(CLOUD_API_URL)
     if response.status_code == 200:
-        return response.json().get("token")
+        token = response.json().get("token")
+        print(f"New token generated: {token}")
+        return token
     else:
         print("Failed to obtain a token from the cloud server.")
         return None
