@@ -1,69 +1,46 @@
-from fastapi import FastAPI, HTTPException, Depends
-from sqlalchemy import Column, String, create_engine, inspect
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker, Session
-import uuid
-from typing import Dict, List
-
-# Database URL from user preference
-DATABASE_URL = "postgresql://tokens_ow4a_user:GoFtYY3Ev2ZniSw8oqFTBYkFwXjqo7Ma@dpg-corc5n7sc6pc73dmh03g-a/tokens_ow4a"
-
-# Database setup
-engine = create_engine(DATABASE_URL)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
-
-class Token(Base):
-    __tablename__ = 'tokens'
-    token = Column(String, primary_key=True)
-
-Base.metadata.create_all(bind=engine)
-
-# Command queue to store commands for each token
-command_queue: Dict[str, List[Dict[str, str]]] = {}
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+from typing import Dict, List, Optional
 
 app = FastAPI()
+command_queue: Dict[str, List[Dict[str, str]]] = {}
+results_queue: Dict[str, Dict] = {}
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-@app.post("/issue_token")
-async def issue_token(db: Session = Depends(get_db)):
-    token = str(uuid.uuid4())
-    print(f"[DEBUG] Generated new token: {token}")
-    new_token = Token(token=token)
-    db.add(new_token)
-    db.commit()
-    command_queue[token] = []
-    return {"token": token}
+class CommandRequest(BaseModel):
+    token: str
+    command: str
+    file_path: str
+    content: Optional[str] = None
+    search_term: Optional[str] = None
+    replacement: Optional[str] = None
 
 @app.post("/send_command")
-async def send_command(data: dict):
-    token = data.get("token")
-    if token not in command_queue:
-        raise HTTPException(status_code=404, detail="Token not found")
+async def send_command(request: CommandRequest):
+    if request.token not in command_queue:
+        command_queue[request.token] = []
+    command_queue[request.token].append(request.dict())
+    
+    # Wait for the local server to process the command and provide a result
+    while request.token not in results_queue:
+        pass
 
-    command_data = {
-        "command": data.get("command"),
-        "file_path": data.get("file_path"),
-        "content": data.get("content"),
-        "search_term": data.get("search_term"),
-        "replacement": data.get("replacement")
-    }
-    command_queue[token].append(command_data)
-    print(f"[DEBUG] Command added to queue for {token}: {command_data}")
-    return {"message": "Command added to queue"}
+    return results_queue.pop(request.token)
 
 @app.get("/get_commands/{token}")
 async def get_commands(token: str):
     if token not in command_queue:
         raise HTTPException(status_code=404, detail="Token not found")
-
-    commands = command_queue[token]
-    command_queue[token] = []  # Clear the queue after sending
-    print(f"[DEBUG] Sending commands for {token}: {commands}")
+    commands = command_queue.pop(token, [])
     return commands
+
+@app.post("/send_results")
+async def send_results(token: str, result: Dict):
+    results_queue[token] = result
+    return {"message": "Result received"}
+
+@app.post("/issue_token")
+async def issue_token():
+    import uuid
+    token = str(uuid.uuid4())
+    command_queue[token] = []
+    return {"token": token}
