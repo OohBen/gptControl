@@ -1,9 +1,10 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from typing import Dict, List, Optional
+from typing import Dict, Optional
+import uuid
 
 app = FastAPI()
-command_queue: Dict[str, List[Dict[str, str]]] = {}
+command_queue: Dict[str, Dict[str, Dict[str, str]]] = {}
 results_queue: Dict[str, Dict] = {}
 
 class CommandRequest(BaseModel):
@@ -17,42 +18,36 @@ class CommandRequest(BaseModel):
 @app.post("/send_command")
 async def send_command(request: CommandRequest):
     if request.token not in command_queue:
-        command_queue[request.token] = []
-    command_queue[request.token].append(request.dict())
-    
-    while request.token not in results_queue:
-        pass
+        command_queue[request.token] = {}
 
-    return results_queue.pop(request.token)
+    request_id = str(uuid.uuid4())
+    command_queue[request.token][request_id] = request.model_dump()
+    
+    return {"request_id": request_id}
+
+@app.get("/get_result/{request_id}")
+async def get_result(request_id: str):
+    if request_id not in results_queue:
+        raise HTTPException(status_code=404, detail="Result not found")
+    
+    return results_queue.pop(request_id)
 
 @app.get("/get_commands/{token}")
 async def get_commands(token: str):
     if token not in command_queue:
-        print(f"[DEBUG] Token not found in command_queue: {token}")
         raise HTTPException(status_code=404, detail="Token not found")
     
     commands = command_queue[token]
-    if commands:
-        command_queue[token] = []  # Clear only if commands exist
-
+    command_queue[token] = {}
     return commands
 
 @app.post("/send_results")
-async def send_results(token: str, result: Dict):
-    results_queue[token] = result
+async def send_results(request_id: str, result: Dict):
+    results_queue[request_id] = result
     return {"message": "Result received"}
 
 @app.post("/issue_token")
 async def issue_token():
-    import uuid
     token = str(uuid.uuid4())
-    command_queue[token] = []
-    print(f"[DEBUG] Token created and added to command_queue: {token}")
+    command_queue[token] = {}
     return {"token": token}
-
-@app.get("/debug")
-async def debug():
-    return {
-        "command_queue": command_queue,
-        "results_queue": results_queue
-    }
