@@ -3,11 +3,13 @@ import os
 import time
 
 CLOUD_API_URL = "https://gptcontrol.onrender.com"
-HOME_DIR = r"C:\Users\bengo\OneDrive\Documents\gptControl"
-POLLING_INTERVAL = 5  # seconds, you can adjust this
+HOME_DIR = r"/home/students/2025/bgoihman50/gptControl/"
+POLLING_INTERVAL = 0.5  # seconds, you can adjust this
 
 def is_safe_path(base_path, target_path):
-    return os.path.commonpath([base_path, target_path]) == base_path
+    base_path = os.path.abspath(os.path.realpath(base_path))
+    target_path = os.path.abspath(os.path.realpath(target_path))
+    return target_path.startswith(base_path)
 
 def handle_command(request_id, command_data):
     command = command_data.get("command")
@@ -26,7 +28,7 @@ def handle_command(request_id, command_data):
         else:
             content = command_data.get("content")
             search_term = command_data.get("search_term")
-            replacement = command_data.get("replacement")
+            replacements = command_data.get("replacement")
             start_line = command_data.get("start_line")
             end_line = command_data.get("end_line")
 
@@ -59,10 +61,10 @@ def handle_command(request_id, command_data):
                         
                         for i, line in enumerate(lines):
                             if start_line <= i + 1 <= end_line:
-                                if search_term:
-                                    updated_lines.append(line.replace(search_term, replacement))
+                                if replacements and len(replacements) > (i - start_line):
+                                    updated_lines.append(replacements[i - start_line])
                                 else:
-                                    updated_lines.append(replacement)
+                                    updated_lines.append(line)
                             else:
                                 updated_lines.append(line)
                         
