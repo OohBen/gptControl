@@ -3,24 +3,31 @@ import os
 import time
 
 CLOUD_API_URL = "https://gptcontrol.onrender.com"
-HOME_DIR = r"/home/students/2025/bgoihman50/gptControl/"
+HOME_DIR = r"C:\Users\bengo\OneDrive\Documents\gptControl"
 POLLING_INTERVAL = 0.5  # seconds, you can adjust this
 
+IGNORED_DIRS = {'.git', '.venv', '__pycache__', 'node_modules'}
+
 def is_safe_path(base_path, target_path):
-    base_path = os.path.abspath(os.path.realpath(base_path))
-    target_path = os.path.abspath(os.path.realpath(target_path))
+    base_path = os.path.realpath(base_path)
+    target_path = os.path.realpath(target_path)
     return target_path.startswith(base_path)
 
 def handle_command(request_id, command_data):
     command = command_data.get("command")
     if command == "list_files":
-        directory = os.path.join(HOME_DIR, command_data.get("directory", ""))
-        if not os.path.exists(directory) or not is_safe_path(HOME_DIR, directory):
+        sub_dir = command_data.get("directory", "") if None else ""
+        directory = os.path.join(HOME_DIR, sub_dir)
+        directory = os.path.realpath(directory)
+        
+
+        if not os.path.isdir(directory) or not is_safe_path(HOME_DIR, directory):
             result = {"message": "Invalid directory"}
         else:
             result = {"file_structure": get_file_structure(directory)}
     else:
         file_path = os.path.join(HOME_DIR, *command_data.get("file_path", "").split("/"))
+        file_path = os.path.realpath(file_path)
         result = {"message": "Invalid command"}
 
         if not is_safe_path(HOME_DIR, file_path):
@@ -28,7 +35,6 @@ def handle_command(request_id, command_data):
         else:
             content = command_data.get("content")
             search_term = command_data.get("search_term")
-            replacements = command_data.get("replacement")
             start_line = command_data.get("start_line")
             end_line = command_data.get("end_line")
 
@@ -40,7 +46,7 @@ def handle_command(request_id, command_data):
                     result = {"file_data": file_data}
                 else:
                     result["message"] = "File not found"
-            
+
             elif command == "write":
                 with open(file_path, 'w') as f:
                     f.write(content or "")
@@ -61,8 +67,8 @@ def handle_command(request_id, command_data):
                         
                         for i, line in enumerate(lines):
                             if start_line <= i + 1 <= end_line:
-                                if replacements and len(replacements) > (i - start_line):
-                                    updated_lines.append(replacements[i - start_line])
+                                if command_data.get("replacement"):
+                                    updated_lines.append(command_data["replacement"])
                                 else:
                                     updated_lines.append(line)
                             else:
@@ -82,6 +88,8 @@ def handle_command(request_id, command_data):
 def get_file_structure(start_path):
     file_structure = {}
     for dirpath, dirnames, filenames in os.walk(start_path):
+        # Ignore specified directories
+        dirnames[:] = [d for d in dirnames if d not in IGNORED_DIRS]
         structure = {dirname: {} for dirname in dirnames}
         structure.update({filename: None for filename in filenames})
         file_structure[dirpath] = structure
@@ -96,7 +104,6 @@ def poll_commands(token):
                 handle_command(request_id, command)
         time.sleep(POLLING_INTERVAL)
 
-# Adding additional headers to the /issue_token request
 headers = {
     "Content-Type": "application/json",
     "User-Agent": "LocalServer/1.0",
