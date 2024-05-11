@@ -28,7 +28,7 @@ def handle_command(request_id, command_data):
             print(f"Directory structure retrieved successfully for: {relative_path} 📂")
     elif command == "read":
         if os.path.exists(file_path):
-            with open(file_path, 'r') as f:
+            with open(file_path, 'r', encoding='utf-8') as f:  # Specify encoding here
                 lines = f.readlines()
             file_data = {i+1: line.strip() for i, line in enumerate(lines)}
             result = {"file_data": file_data}
@@ -37,7 +37,7 @@ def handle_command(request_id, command_data):
             result = {"message": f"File not found: {relative_path} 🔍"}
             print(f"File not found for reading: {relative_path} 🔍")
     elif command == "write":
-        with open(file_path, 'w') as f:
+        with open(file_path, 'w', encoding='utf-8') as f:  # Specify encoding here
             f.write(command_data.get("content", ""))
         result = {"message": f"File written successfully: {relative_path} ✍️"}
         print(f"File written successfully: {relative_path} ✍️")
@@ -54,18 +54,18 @@ def handle_command(request_id, command_data):
             start_line = command_data.get("start_line")
             end_line = command_data.get("end_line")
             content = command_data.get("content")
-            with open(file_path, 'r+') as f:
+            with open(file_path, 'r+', encoding='utf-8') as f:  # Specify encoding here
                 lines = f.readlines()
                 # Split the new content into a list of lines
                 new_content_lines = content.split('\n')
-                
+
                 # Prepare the new lines to be written by slicing and appending
                 new_lines = lines[:start_line-1] + new_content_lines
-                
+
                 # Calculate the number of lines actually needed to be replaced
                 num_lines_to_replace = end_line - start_line + 1
                 remaining_lines = num_lines_to_replace - len(new_content_lines)
-                
+
                 # If new content is less than the range, skip the excess lines
                 if remaining_lines > 0:
                     new_lines += lines[end_line:]
@@ -98,10 +98,11 @@ def handle_command(request_id, command_data):
 def get_file_structure(start_path):
     file_structure = {}
     for dirpath, dirnames, filenames in os.walk(start_path):
+        rel_dirpath = os.path.relpath(dirpath, HOME_DIR)  # Convert to relative path
         dirnames[:] = [d for d in dirnames if d not in IGNORED_DIRS]
         structure = {dirname: {} for dirname in dirnames}
         structure.update({filename: None for filename in filenames})
-        file_structure[dirpath] = structure
+        file_structure[rel_dirpath] = structure
     return file_structure
 
 def poll_commands(token):
