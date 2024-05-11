@@ -15,71 +15,81 @@ def is_safe_path(base_path, target_path):
 
 def handle_command(request_id, command_data):
     command = command_data.get("command")
+    file_path = os.path.join(HOME_DIR, *(command_data.get("file_path") or "").split("/"))
+    file_path = os.path.realpath(file_path)
+    relative_path = os.path.relpath(file_path, HOME_DIR)  # Get relative path
+
     if command == "list_files":
-        sub_dir = command_data.get("directory", "") if None else ""
-        directory = os.path.join(HOME_DIR, sub_dir)
-        directory = os.path.realpath(directory)
-        
-
-        if not os.path.isdir(directory) or not is_safe_path(HOME_DIR, directory):
-            result = {"message": "Invalid directory"}
+        if not os.path.isdir(file_path) or not is_safe_path(HOME_DIR, file_path):
+            result = {"message": f"Invalid directory: {relative_path} 🚫"}
+            print(f"Attempted to list files in an invalid directory: {relative_path} 🚫")
         else:
-            result = {"file_structure": get_file_structure(directory)}
-    else:
-        file_path = os.path.join(HOME_DIR, *command_data.get("file_path", "").split("/"))
-        file_path = os.path.realpath(file_path)
-        result = {"message": "Invalid command"}
-
-        if not is_safe_path(HOME_DIR, file_path):
-            result["message"] = "Unsafe path access denied"
+            result = {"file_structure": get_file_structure(file_path)}
+            print(f"Directory structure retrieved successfully for: {relative_path} 📂")
+    elif command == "read":
+        if os.path.exists(file_path):
+            with open(file_path, 'r') as f:
+                lines = f.readlines()
+            file_data = {i+1: line.strip() for i, line in enumerate(lines)}
+            result = {"file_data": file_data}
+            print(f"File read successfully: {relative_path} 📖")
         else:
-            content = command_data.get("content")
-            search_term = command_data.get("search_term")
+            result = {"message": f"File not found: {relative_path} 🔍"}
+            print(f"File not found for reading: {relative_path} 🔍")
+    elif command == "write":
+        with open(file_path, 'w') as f:
+            f.write(command_data.get("content", ""))
+        result = {"message": f"File written successfully: {relative_path} ✍️"}
+        print(f"File written successfully: {relative_path} ✍️")
+    elif command == "delete":
+        if os.path.exists(file_path):
+            os.remove(file_path)
+            result = {"message": f"File deleted successfully: {relative_path} 🗑️"}
+            print(f"File deleted successfully: {relative_path} 🗑️")
+        else:
+            result = {"message": f"File not found: {relative_path} 🔍"}
+            print(f"File not found for deletion: {relative_path} 🔍")
+    elif command == "update":
+        if os.path.exists(file_path):
             start_line = command_data.get("start_line")
             end_line = command_data.get("end_line")
-
-            if command == "read":
-                if os.path.exists(file_path):
-                    with open(file_path, 'r') as f:
-                        lines = f.readlines()
-                    file_data = {i+1: line for i, line in enumerate(lines)}
-                    result = {"file_data": file_data}
+            content = command_data.get("content")
+            with open(file_path, 'r+') as f:
+                lines = f.readlines()
+                # Split the new content into a list of lines
+                new_content_lines = content.split('\n')
+                
+                # Prepare the new lines to be written by slicing and appending
+                new_lines = lines[:start_line-1] + new_content_lines
+                
+                # Calculate the number of lines actually needed to be replaced
+                num_lines_to_replace = end_line - start_line + 1
+                remaining_lines = num_lines_to_replace - len(new_content_lines)
+                
+                # If new content is less than the range, skip the excess lines
+                if remaining_lines > 0:
+                    new_lines += lines[end_line:]
                 else:
-                    result["message"] = "File not found"
+                    # If new content exceeds the range, add remaining lines right after
+                    new_lines += lines[start_line - 1 + len(new_content_lines):]
 
-            elif command == "write":
-                with open(file_path, 'w') as f:
-                    f.write(content or "")
-                result["message"] = "File written successfully"
+                # Write the new lines back to the file, ensuring not to double-add new lines
+                f.seek(0)
+                for line in new_lines:
+                    if line.endswith('\n'):
+                        f.write(line)
+                    else:
+                        f.write(line + '\n')
+                f.truncate()
 
-            elif command == "delete":
-                if os.path.exists(file_path):
-                    os.remove(file_path)
-                    result["message"] = "File deleted successfully"
-                else:
-                    result["message"] = "File not found"
-
-            elif command == "update":
-                if os.path.exists(file_path):
-                    with open(file_path, 'r+') as f:
-                        lines = f.readlines()
-                        updated_lines = []
-                        
-                        for i, line in enumerate(lines):
-                            if start_line <= i + 1 <= end_line:
-                                if command_data.get("replacement"):
-                                    updated_lines.append(command_data["replacement"])
-                                else:
-                                    updated_lines.append(line)
-                            else:
-                                updated_lines.append(line)
-                        
-                        f.seek(0)
-                        f.writelines(updated_lines)
-                        f.truncate()
-                    result["message"] = "File updated successfully"
-                else:
-                    result["message"] = "File not found"
+            result = {"message": f"File updated successfully: {relative_path}"}
+            print(f"File updated successfully: {relative_path} 🔧")
+        else:
+            result = {"message": f"File not found: {relative_path}"}
+            print(f"File not found for update: {relative_path} 🔍")
+    else:
+        result = {"message": f"Invalid command: {command} 🚫"}
+        print(f"Invalid command attempted: {command} on {relative_path} 🚫")
 
     response = requests.post(f"{CLOUD_API_URL}/send_results", params={"request_id": request_id}, json={"result": result})
     if response.status_code != 200:
@@ -88,7 +98,6 @@ def handle_command(request_id, command_data):
 def get_file_structure(start_path):
     file_structure = {}
     for dirpath, dirnames, filenames in os.walk(start_path):
-        # Ignore specified directories
         dirnames[:] = [d for d in dirnames if d not in IGNORED_DIRS]
         structure = {dirname: {} for dirname in dirnames}
         structure.update({filename: None for filename in filenames})
@@ -112,7 +121,7 @@ headers = {
 response = requests.post(f"{CLOUD_API_URL}/issue_token", headers=headers)
 if response.status_code == 200:
     token = response.json().get("token")
-    print("Your token (give this to AI): ", token)
+    print(f"Token obtained (give this to the AI): {token}")
     poll_commands(token)
 else:
-    print("Failed to obtain a token from the cloud server. Response: ", response.json())
+    print(f"Failed to obtain a token from the cloud server. Response: {response.json()}")

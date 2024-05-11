@@ -16,7 +16,6 @@ class CommandRequest(BaseModel):
     file_path: Optional[str] = None
     directory: Optional[str] = None
     content: Optional[str] = None
-    search_term: Optional[str] = None
     start_line: Optional[int] = None
     end_line: Optional[int] = None
 

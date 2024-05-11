@@ -1,18 +1,14 @@
 # FastAPI Cloud-Local Server
 
-This project demonstrates how to create a cloud server that communicates with multiple local servers using FastAPI, WebSockets, and token-based authentication.
+This project shows how to setup a cloud server.
+And communicate with a local server.
 
-## Setup
-
-### Cloud Server
-1. Change the directory to the `cloud_server`.
-2. Install dependencies: `pip install -r requirements.txt`
 3. Start the server: `uvicorn main:app --host 0.0.0.0 --port 8080`
 
 ### Local Server
 1. Navigate to the `local_server` directory.
 2. Install dependencies: `pip install -r requirements.txt`
-3. Start the server: `uvicorn main:app --host 0.0.0.0 --port 8000`
+3. Start     the server: `uvicorn main:app --host 0.0.0.0 --port 8000`
 
 ## Docker
 To run the servers in Docker containers:
